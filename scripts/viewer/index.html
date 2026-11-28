@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Animal Viewer</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #0F1114; overflow: hidden; font: 600 14px/1.2 system-ui, sans-serif; color: #e8e8ea; }
+  canvas { display: block; outline: none; }
+  #ui { position: fixed; left: 16px; bottom: 16px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; max-width: calc(100% - 32px); }
+  #ui.hidden { display: none; }
+  button, select { background: #1c1f24; color: #e8e8ea; border: 1px solid #2e333a; border-radius: 8px; padding: 8px 12px; font: inherit; cursor: pointer; }
+  button:hover, select:hover { border-color: #4a515b; }
+  button.on { background: #e8e8ea; color: #0F1114; border-color: #e8e8ea; }
+  button:focus-visible, select:focus-visible { outline: 2px solid #8ab4ff; outline-offset: 2px; }
+  #hint { position: fixed; right: 16px; top: 16px; color: #6b717a; font-weight: 500; font-size: 12px; text-align: right; }
+  #hint.hidden { display: none; }
+  #drop { position: fixed; inset: 0; display: none; place-items: center; background: rgba(15,17,20,.85); font-size: 20px; }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://unpkg.com/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://unpkg.com/three@0.170.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<div id="ui">
+  <select id="model" aria-label="Model"></select>
+  <span id="clips" role="group" aria-label="Animations"></span>
+  <button id="pause" aria-pressed="false">Pause</button>
+</div>
+<div id="hint">Drag: orbit · Right-drag: pan · Scroll: zoom · H: hide UI · Space: pause · Drop a .glb to load it</div>
+<div id="drop">Drop .glb</div>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+// Add more animals here: [label, path]
+const MODELS = [['Meteor T-Rex v6', 'models/TyrantRexV6_anim.glb']];
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.toneMapping = THREE.NoToneMapping;                       // keep the brick colours exact
+document.body.prepend(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0F1114);
+const camera = new THREE.PerspectiveCamera(35, innerWidth / innerHeight, 0.1, 1e5);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x3a3a44, 1.6));
+const key = new THREE.DirectionalLight(0xffffff, 1.8); key.position.set(-1, 2, 1.5); scene.add(key);
+const back = new THREE.DirectionalLight(0xffffff, 0.8); back.position.set(1, 1, -2); scene.add(back);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true; controls.dampingFactor = 0.06;      // the slow eased hand-orbit of the reference
+controls.rotateSpeed = 0.6;
+
+const loader = new GLTFLoader();
+const clock = new THREE.Clock();
+let root = null, mixer = null, actions = {}, current = null, jawBone = null, jawOn = false, jawT = 0, paused = false;
+
+function frame(obj) {
+  const box = new THREE.Box3().setFromObject(obj), size = box.getSize(new THREE.Vector3()), c = box.getCenter(new THREE.Vector3());
+  const r = size.length() / 2, d = r / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * 1.25;
+  camera.near = r / 100; camera.far = r * 100; camera.updateProjectionMatrix();
+  controls.target.copy(c);
+  camera.position.copy(c).add(new THREE.Vector3(-0.55, 0.25, 0.8).normalize().multiplyScalar(d));  // 3/4 front, slightly above
+  controls.update();
+}
+
+function play(name) {
+  jawOn = name === 'Jaw';
+  for (const b of document.querySelectorAll('#clips button')) { b.classList.toggle('on', b.dataset.clip === name); b.setAttribute('aria-pressed', b.dataset.clip === name); }
+  const next = actions[jawOn ? 'Idle' : name];
+  if (!next || next === current) return;
+  next.reset().play(); if (current) current.crossFadeTo(next, 0.25, false);
+  current = next;
+}
+
+function load(url, label) {
+  loader.load(url, (gltf) => {
+    if (root) { scene.remove(root); mixer.stopAllAction(); }
+    root = gltf.scene; scene.add(root);
+    root.traverse((o) => {
+      if (o.isMesh) for (const m of [].concat(o.material)) if (m.emissiveMap || m.emissive?.getHex()) m.toneMapped = false;
+    });
+    jawBone = null; root.traverse((o) => { if (o.isBone && /jaw/i.test(o.name) && !jawBone) jawBone = o; });
+    if (jawBone) jawBone.userData.rest = jawBone.quaternion.clone();
+    mixer = new THREE.AnimationMixer(root); actions = {}; current = null;
+    for (const c of gltf.animations) actions[c.name] = mixer.clipAction(c);
+    const names = gltf.animations.map((c) => c.name).sort((a, b) => (a === 'Idle' ? -1 : b === 'Idle' ? 1 : 0));
+    if (jawBone && actions.Idle) names.push('Jaw');
+    const box = document.getElementById('clips'); box.textContent = '';
+    for (const n of names) {
+      const b = document.createElement('button'); b.textContent = n; b.dataset.clip = n; b.setAttribute('aria-pressed', 'false');
+      b.onclick = () => play(n); box.append(b);
+    }
+    frame(root);
+    if (names.length) play(names[0]);
+    document.title = label + ' – Animal Viewer';
+  }, undefined, (e) => alert('Could not load ' + label + ': ' + e.message));
+}
+
+// Jaw demo: Idle body, jaw swings shut (-10°) -> wide (+22°) every second, like the showreel clip
+const JAW_AXIS = new THREE.Vector3(1, 0, 0);
+function jawDeg(t) {
+  const q = t % 1;
+  if (q < .35) { const s = q / .35; return -10 + 32 * s * s * (3 - 2 * s); }
+  if (q < .55) return 22;
+  if (q < .70) { const s = (q - .55) / .15; return 22 - 32 * s * s; }
+  return -10;
+}
+
+renderer.setAnimationLoop(() => {
+  const dt = clock.getDelta();
+  if (mixer && !paused) mixer.update(dt);
+  if (jawBone && jawOn) {
+    if (!paused) jawT += dt;
+    // shortcut: assumes the jaw opens about its local +X (true for our brick rigs); flip the sign here if a rig opens the other way
+    jawBone.quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(JAW_AXIS, THREE.MathUtils.degToRad(jawDeg(jawT))));
+  }
+  controls.update();
+  renderer.render(scene, camera);
+});
+
+window.__viewer = () => ({ jawBone, root, THREE, camera, controls });                  // console debugging
+const sel = document.getElementById('model');
+for (const [label, path] of MODELS) sel.append(new Option(label, path));
+sel.onchange = () => load(sel.value, sel.selectedOptions[0].text);
+load(MODELS[0][1], MODELS[0][0]);
+
+document.getElementById('pause').onclick = (e) => { paused = !paused; e.target.textContent = paused ? 'Play' : 'Pause'; e.target.setAttribute('aria-pressed', paused); };
+addEventListener('keydown', (e) => {
+  if (e.key === 'h' || e.key === 'H') { document.getElementById('ui').classList.toggle('hidden'); document.getElementById('hint').classList.toggle('hidden'); }
+  if (e.code === 'Space' && e.target === document.body) { e.preventDefault(); document.getElementById('pause').click(); }
+});
+addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
+
+// drag and drop any .glb
+const drop = document.getElementById('drop');
+addEventListener('dragover', (e) => { e.preventDefault(); drop.style.display = 'grid'; });
+addEventListener('dragleave', (e) => { if (e.target === drop) drop.style.display = 'none'; });
+addEventListener('drop', (e) => {
+  e.preventDefault(); drop.style.display = 'none';
+  const f = [...e.dataTransfer.files].find((f) => /\.glb$/i.test(f.name)); if (!f) return;
+  const url = URL.createObjectURL(f); sel.append(new Option(f.name, url)); sel.value = url; load(url, f.name);
+});
+</script>
+</body>
+</html>
