@@ -7,7 +7,7 @@ description: LST Voxel Animals. The house workflow for studded voxel (LEGO-brick
 
 Studded voxel animals for Roblox, the way this owner approves them. This skill adds the game's workflow, the owner's rules and the fixes for the problems that came up while shipping the Tar Pits batch and the Meteor T-Rex.
 
-Read before work: the aaa-kit (`~/Projects/aaa-kit` CLAUDE.md, HIERARCHY.md, docs/FRAMEWORK.md), the Obsidian vault ( `Projects/Throw a Meteor.md` + `Projects/Game Dev Lessons/Gold Standards/Other 3D Models.md`), and the reference file for the step you're on:
+Read before work: the aaa-kit (`~/Projects/aaa-kit` CLAUDE.md, HIERARCHY.md, docs/FRAMEWORK.md), the Obsidian vault (`Projects/Throw a Meteor.md` + `Projects/Game Dev Lessons/Gold Standards/Other 3D Models.md`), and the reference file for the step you're on:
 
 | Step | Read |
 |---|---|
