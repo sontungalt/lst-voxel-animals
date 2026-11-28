@@ -1,7 +1,7 @@
 # Pipeline: reference → voxel model → rig → clips → Roblox
 
 Game folder: `~/Documents/Claude/Throw a Meteor for Prehistoric Animals/Models/` (Batch folders `Batch<N>_<Biome>/<Key>/vox/`, boss tests in `TyrantRexTest/`).
-Blender: `/Applications/Blender.app/Contents/MacOS/Blender` (5.x, headless `-b`). Rigging core: `~/.claude/skills/lihfolk-stud-voxel/scripts/brick_rig.py`.
+Blender: `/Applications/Blender.app/Contents/MacOS/Blender` (5.x, headless `-b`).
 
 ## 0. References first (every batch)
 1. `/4ghouls-prompter` writes a per-animal Codex prompt. Each animal block has an explicit eye line: `EYE: PROPER eye (iris + pupil + glint)` or `EYE: NO proper eye (flat / glow)`. Ask for proper eyes only on animals that need them (glow: Meteor T-Rex, Titanoboa).

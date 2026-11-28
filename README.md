@@ -13,7 +13,6 @@ Restart Claude Code. The skill loads when you ask for voxel or stud animal work,
 ## Needs
 - Blender 5.x (headless) for `scripts/head_check.py` and `scripts/showreel.py`
 - Python 3 with Pillow, and ffmpeg, for `head_compare.py` and `showreel_pack.py`
-- The `lihfolk-stud-voxel` skill, for `brick_rig.py` (the rigged GLB export)
 - An internet connection for `scripts/viewer/` (it loads three.js from unpkg)
 
 Some paths in the references point at the author's own game folders. Change them to your own.
